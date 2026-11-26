@@ -21,7 +21,8 @@ import {
   QrCode, 
   Bell,
   Check,
-  Loader2
+  Loader2,
+  Lock
 } from 'lucide-react';
 import { 
   SERVICES_CATALOG, 
@@ -119,7 +120,7 @@ export const PickupOrderSection: React.FC<PickupOrderSectionProps> = ({
   // Customer Info State
   const [customerName, setCustomerName] = useState(customerUser?.name || '');
   const [customerPhone, setCustomerPhone] = useState(customerUser?.phone || '');
-  const [customerAddress, setCustomerAddress] = useState(customerUser?.savedAddress || '');
+  const [customerAddress] = useState(customerUser?.savedAddress || '');
   const [pairsCount, setPairsCount] = useState<number>(initialPairsCount || 1);
   const [activePairIndex, setActivePairIndex] = useState<number>(0);
 
@@ -167,10 +168,10 @@ export const PickupOrderSection: React.FC<PickupOrderSectionProps> = ({
     }
   }, [initialServices, initialShoeType, initialPairsCount, initialArea, initialSeverity, initialShoeSize]);
 
-  // Delivery State: Alamat Penjemputan & Link Google Maps (Opsional) tanpa akses lokasi browser
+  // Delivery State: Alamat Penjemputan Otomatis saat pelanggan kirim Sherlok ke WA Kurir
   const [pickupType] = useState<'antar_jemput' | 'drop_off'>('antar_jemput');
   const [areaName, setAreaName] = useState<string>(initialArea || customerUser?.savedArea || 'Cirebon');
-  const [mapsLinkInput, setMapsLinkInput] = useState<string>('');
+  const [mapsLinkInput] = useState<string>('');
   const [resolvedMapsCoords, setResolvedMapsCoords] = useState<{ lat?: number; lng?: number; resolvedUrl?: string }>({});
   const [isResolvingMapsLink, setIsResolvingMapsLink] = useState<boolean>(false);
 
@@ -504,10 +505,8 @@ export const PickupOrderSection: React.FC<PickupOrderSectionProps> = ({
       }
     }
 
-    if (!customerAddress.trim() && !mapsLinkInput.trim()) {
-      setValidationError('Silakan isi alamat penjemputan / patokan rumah Anda agar kurir mudah menemukan lokasi.');
-      return;
-    }
+    // Alamat penjemputan sudah otomatis saat pelanggan mengirim Sherlok ke WhatsApp Kurir,
+    // sehingga tidak perlu validasi input alamat manual yang dikunci.
 
     // Kunci segera agar klik ganda / tap berulang tidak menghasilkan pesanan duplikat
     submittingLockRef.current = true;
@@ -562,13 +561,13 @@ export const PickupOrderSection: React.FC<PickupOrderSectionProps> = ({
           areaType: detectedDelivery.areaType,
           distanceZone: detectedDelivery.distanceZone,
           logisticsPartner: 'kurir_soleman',
-          shareLocViaWhatsApp: false,
+          shareLocViaWhatsApp: true,
           isLiveShared: Boolean(finalLat || finalMapsUrl),
           lat: finalLat,
           lng: finalLng,
           mapsUrl: finalMapsUrl,
-          fullAddress: cleanAddressNote || 'Lihat titik Google Maps pesanan',
-          landmark: cleanAddressNote || 'Alamat penjemputan Kurir Soleman',
+          fullAddress: cleanAddressNote || 'Otomatis saat pelanggan kirim Sherlok ke WA Kurir (0831-5227-6387)',
+          landmark: cleanAddressNote || 'Sherlok langsung via WhatsApp Kurir Soleman',
         },
         paymentMethod,
         paymentStatus: paymentMethod === 'cod' ? 'cod_pending' : 'menunggu_pembayaran',
@@ -587,7 +586,7 @@ export const PickupOrderSection: React.FC<PickupOrderSectionProps> = ({
             status: 'menunggu_jemput',
             label: 'Pesanan Diterima di Sistem',
             timestamp: 'Baru saja',
-            description: `Booking ${pairsCount} pasang sepatu atas nama ${customerName.trim()}. Alamat: ${cleanAddressNote || parsedMaps.cleanUrl}.`
+            description: `Booking ${pairsCount} pasang sepatu atas nama ${customerName.trim()}. Lokasi jemput otomatis via Sherlok WhatsApp Kurir.`
           }
         ]
       };
@@ -1128,40 +1127,63 @@ export const PickupOrderSection: React.FC<PickupOrderSectionProps> = ({
           </div>
         </div>
 
-        {/* Step 3: Alamat Penjemputan Kurir Soleman */}
-        <div className="space-y-3 pt-2 border-t border-slate-800">
+        {/* Step 3: Alamat Penjemputan Kurir Soleman (Dikunci — Otomatis via Sherlok WhatsApp) */}
+        <div className="space-y-3 pt-2 border-t border-slate-800 select-none">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-cyan-400">
               <span className="w-5 h-5 rounded-full bg-cyan-500 text-slate-950 flex items-center justify-center text-[10px]">3</span>
               <span>Alamat Penjemputan Kurir Soleman</span>
             </div>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold">
+              <Lock className="w-3 h-3" />
+              <span>Terkunci • Otomatis via Sherlok WA</span>
+            </span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-950 border border-cyan-500/35 space-y-3">
-            <div>
-              <label className="text-[11px] font-bold text-slate-200 block mb-1">
-                Alamat Lengkap Penjemputan & Patokan Rumah:
-              </label>
-              <input
-                type="text"
-                value={customerAddress}
-                onChange={(e) => setCustomerAddress(e.target.value)}
-                placeholder="Contoh: Jl. Cipto Mangunkusumo No. 45, Kec. Kesambi (Pagar hitam depan minimarket)"
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 focus:border-cyan-400 text-white text-xs outline-none transition-colors placeholder:text-slate-600"
-              />
+          <div
+            aria-disabled="true"
+            className="p-4 rounded-2xl bg-slate-950/90 border border-emerald-500/35 space-y-3 pointer-events-none select-none cursor-not-allowed"
+          >
+            <div className="p-3 rounded-xl bg-emerald-950/35 border border-emerald-400/35 flex items-start gap-2.5">
+              <Lock className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <div className="space-y-1 text-xs">
+                <p className="font-extrabold text-emerald-300">
+                  Tidak Perlu Diklik / Diisi — Lokasi Sudah Otomatis via Sherlok WhatsApp!
+                </p>
+                <p className="text-[11px] text-slate-200 leading-relaxed">
+                  Kolom alamat penjemputan ini sengaja dikunci agar tidak perlu diisi manual, karena titik alamat penjemputan sudah otomatis tercatat saat Kakak mengirim <strong className="text-white">Sherlok (Bagikan Lokasi)</strong> ke WhatsApp Kurir Soleman (<strong className="text-emerald-300">0831-5227-6387</strong>).
+                </p>
+              </div>
             </div>
 
-            <div>
-              <label className="text-[11px] font-bold text-slate-300 block mb-1">
-                Link Google Maps / Koordinat (Opsional):
-              </label>
-              <input
-                type="text"
-                value={mapsLinkInput}
-                onChange={(e) => setMapsLinkInput(e.target.value)}
-                placeholder="Contoh: https://maps.app.goo.gl/... atau -6.7175, 108.5630"
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 focus:border-cyan-400 text-white text-xs outline-none transition-colors placeholder:text-slate-600"
-              />
+            <div className="opacity-70 space-y-2.5">
+              <div>
+                <label className="text-[11px] font-bold text-slate-400 block mb-1">
+                  Alamat Lengkap Penjemputan & Patokan Rumah (Terkunci):
+                </label>
+                <input
+                  type="text"
+                  value={customerAddress || 'Otomatis masuk saat kirim Sherlok (Bagikan Lokasi) ke WhatsApp Kurir'}
+                  disabled
+                  readOnly
+                  tabIndex={-1}
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-400 text-xs outline-none cursor-not-allowed"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold text-slate-400 block mb-1">
+                  Titik Lokasi Kurir (Terkunci):
+                </label>
+                <input
+                  type="text"
+                  value={mapsLinkInput || 'Otomatis diambil dari fitur Lokasi / Sherlok asli WhatsApp Anda'}
+                  disabled
+                  readOnly
+                  tabIndex={-1}
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-400 text-xs outline-none cursor-not-allowed"
+                />
+              </div>
             </div>
 
             <div
@@ -1175,12 +1197,10 @@ export const PickupOrderSection: React.FC<PickupOrderSectionProps> = ({
                 <MapPin className={`w-3.5 h-3.5 shrink-0 ${detectedDelivery.areaType === 'Kabupaten' ? 'text-amber-400' : 'text-cyan-400'}`} />
                 <span>
                   {isResolvingMapsLink
-                    ? 'Memeriksa koordinat link Google Maps...'
+                    ? 'Memeriksa koordinat lokasi...'
                     : detectedDelivery.areaType === 'Kabupaten'
-                    ? `Wilayah Kabupaten Cirebon terdeteksi (${detectedDelivery.matchedLabel}) — Ongkir Otomatis Rp 15.000`
-                    : detectedDelivery.matchedLabel
-                    ? `Wilayah Kota Cirebon terdeteksi (${detectedDelivery.matchedLabel}) — GRATIS ONGKIR (Rp 0)`
-                    : 'Gratis Ongkir Kota Cirebon • Kabupaten Cirebon otomatis Rp 15.000 sesuai alamat/Maps'}
+                    ? `Wilayah Kabupaten Cirebon (${detectedDelivery.matchedLabel}) — Ongkir Otomatis Rp 15.000`
+                    : 'Kota Cirebon GRATIS ONGKIR (Rp 0) • Kabupaten Cirebon otomatis Rp 15.000 sesuai titik Sherlok WA'}
                 </span>
               </div>
               <span
